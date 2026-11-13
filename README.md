@@ -184,7 +184,7 @@ Mini-ClassBuild/
 │   │
 │   ├── llm/
 │   │   ├── exceptions.py
-│   │   └── groq_client.py
+│   │   ├── groq_client.py
 │   │
 │   ├── models/
 │   │   ├── chat.py
@@ -316,17 +316,17 @@ MINICLASSBUILD_SAVE_DIR=saved_courses
   `GROQ_API_KEY`              Groq API key            Required
 
   `GROQ_MODEL`                Model used for          `openai/gpt-oss-20b`
-                              generation              
+                              generation
 
   `GROQ_TIMEOUT_SECONDS`      API request timeout in  `60`
-                              seconds                 
+                              seconds
 
   `GROQ_MAX_RETRIES`          Maximum retry count     `1`
-                              (bounded by the         
-                              application)            
+                              (bounded by the
+                              application)
 
   `MINICLASSBUILD_SAVE_DIR`   Local course storage    `saved_courses`
-                              directory               
+                              directory
   ---------------------------------------------------------------------------
 
 **Security:** Never commit your `.env` file or publish your API key.
