@@ -125,7 +125,7 @@ class LessonValidationError(Exception):
 class GroundedSectionDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    source_ids: list[str] = Field(default_factory=list)
+    source_ids: list[str] = Field(min_length=1)
     heading: str = Field(min_length=1)
     explanation: str = Field(min_length=1)
     example: str = Field(min_length=1)

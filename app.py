@@ -1,4 +1,6 @@
 import streamlit as st
+import base64
+import html
 from pydantic import ValidationError
 from pathlib import Path
 from classbuild.course_config import CourseConfig
@@ -46,23 +48,36 @@ from classbuild.services.lesson_chat import (
     LessonChatContext,
     ChatInputError,
     ChatAnswerError,
-    readable_citations,
 )
 
 
 st.set_page_config(
-    page_title="ClassBuild | Learn. Practice. Build.",
+    page_title="MIZAR | Learn beyond the stars.",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 css_path = Path(__file__).parent / "assets" / "style.css"
 
-with open(css_path, encoding="utf-8") as css_file:
-    st.markdown(
-        f"<style>{css_file.read()}</style>",
-        unsafe_allow_html=True,
+st.html(f"<style>{css_path.read_text(encoding='utf-8')}</style>")
+
+
+# MIZAR visual assets. Images are embedded as data URIs so they work reliably
+# in Streamlit without changing the app's routing or static-file configuration.
+ICON_DIR = Path(__file__).parent / "assets" / "icons"
+
+
+def icon_html(filename: str, alt: str, css_class: str = "mizar-inline-icon") -> str:
+    """Return a local icon as accessible inline HTML, with a safe text fallback."""
+    icon_path = ICON_DIR / filename
+    if not icon_path.is_file():
+        return '<span class="mizar-icon-fallback" aria-hidden="true">✦</span>'
+    encoded = base64.b64encode(icon_path.read_bytes()).decode("ascii")
+    return (
+        f'<img class="{css_class}" src="data:image/png;base64,{encoded}" '
+        f'alt="{html.escape(alt, quote=True)}" />'
     )
+
 
 DEFAULT_STATE = {
     "course_id": None,
@@ -146,8 +161,16 @@ def get_current_saved_course():
 
 
 with st.sidebar:
-    st.markdown('<div class="cb-brand">📖 ClassBuild</div>', unsafe_allow_html=True)
-    st.markdown('<div class="cb-tagline">Learn. Practice. Build.</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="mizar-brand-lockup">'
+        f'{icon_html("01_logo_star.png", "MIZAR star", "mizar-logo-star")}'
+        f'<span class="cb-brand">MIZAR</span></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="cb-tagline">Learn beyond the stars.</div>',
+        unsafe_allow_html=True,
+    )
 
     if st.session_state.course_outline:
         side_outline = st.session_state.course_outline
@@ -159,7 +182,10 @@ with st.sidebar:
         st.progress(1.0 if side_outline["lessons"] else 0.0)
     st.markdown("---")
 
-    st.markdown("### Course storage")
+    st.markdown(
+        f'<div class="mizar-sidebar-heading">{icon_html("07_saved_courses.png", "Saved courses")}<span>Course library</span></div>',
+        unsafe_allow_html=True,
+    )
 
     if st.session_state.course_outline:
         try:
@@ -179,7 +205,7 @@ with st.sidebar:
 
 
     if st.session_state.course_outline:
-        if st.button("💾 Save current course", use_container_width=True):
+        if st.button("Save current course", use_container_width=True):
             try:
                 storage_course_id = (
                     st.session_state.saved_course_id or st.session_state.course_id
@@ -257,7 +283,7 @@ with st.sidebar:
                 options=list(course_options.keys()),
                 key="saved_course_selector",
             )
-            if st.button("📂 Load selected course", use_container_width=True):
+            if st.button("Load selected course", use_container_width=True):
                 try:
                     saved = store.load(course_options[selected_saved])
                     st.session_state.saved_content_hash = (
@@ -321,15 +347,19 @@ with st.sidebar:
 st.markdown(
     """
     <div class="cb-hero">
-        <div class="cb-eyebrow">Your AI-powered learning studio</div>
+        <div class="cb-eyebrow">YOUR PERSONAL AI LEARNING ORBIT</div>
         <h1>Learn something new.</h1>
-        <p>Build a structured course, explore clear lessons, and practice with quizzes made for your level.</p>
+        <p>Turn your learning material into a guided journey with focused lessons, an AI tutor, and practice quizzes.</p>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-with st.expander("⚙️ Course setup", expanded=st.session_state.course_outline is None):
+with st.expander("Course setup", expanded=st.session_state.course_outline is None):
+    st.markdown(
+        f'<div class="mizar-upload-label">{icon_html("02_upload_document.png", "Upload document")}<span>Build from your learning material</span></div>',
+        unsafe_allow_html=True,
+    )
     uploaded_pdf = st.file_uploader(
         "Upload course material (PDF)",
         type=["pdf"],
@@ -366,54 +396,79 @@ with st.expander("⚙️ Course setup", expanded=st.session_state.course_outline
             index=difficulty_options.index(saved_difficulty) if saved_difficulty in difficulty_options else 0,
         )
         saved_count = (st.session_state.course_config or {}).get("lesson_count", 3)
-        lesson_count = st.slider("Number of lessons", 2, 5, value=min(5, max(2, saved_count)))
-        submitted = st.form_submit_button("✨ Generate course outline", type="primary", use_container_width=True)
+        lesson_count = st.slider(
+            "Number of lessons",
+            2,
+            5,
+            value=min(5, max(2, saved_count)),
+            help="Choose how many focused lessons your course will include.",
+        )
+        submitted = st.form_submit_button("Generate course outline", type="primary", use_container_width=True)
+
 
 if submitted:
     if not topic.strip():
         st.warning("Please enter a course topic before generating a course.")
     else:
-        config = CourseConfig(topic=topic.strip(), difficulty=difficulty, lesson_count=lesson_count)
+        config = CourseConfig(
+            topic=topic.strip(),
+            difficulty=difficulty,
+            lesson_count=lesson_count,
+        )
         new_config = config.to_dict()
         same_course = st.session_state.course_config == new_config
-        if not same_course:
-            st.session_state.saved_content_hash = None
-            st.session_state.saved_source_document = None
-            st.session_state.saved_course_id = None
-            st.session_state.course_outline = None
-            st.session_state.selected_lesson = None
-            st.session_state.lesson_contents = {}
-            st.session_state.quizzes = {}
-            st.session_state.quiz_results = {}
-            st.session_state.quiz_attempts = {}
-            st.session_state.chats = {}
-        st.session_state.course_config = new_config
+
         try:
             with st.spinner("Designing your course outline..."):
-
+                # Generate the new outline BEFORE changing the current course.
                 course = CourseGenerator(GroqClient()).generate(config)
-                st.session_state.course_id = new_course_id()
+
+                # Prepare the new course data.
+                new_outline = course.model_dump()
+                new_id = new_course_id()
+
+                # Commit changes only after successful generation.
+                if not same_course:
+                    st.session_state.selected_lesson = None
+                    st.session_state.lesson_contents = {}
+                    st.session_state.quizzes = {}
+                    st.session_state.quiz_results = {}
+                    st.session_state.quiz_attempts = {}
+                    st.session_state.chats = {}
+
+                st.session_state.course_config = new_config
+                st.session_state.course_id = new_id
                 st.session_state.saved_content_hash = None
                 st.session_state.saved_source_document = None
                 st.session_state.saved_course_id = None
-                st.session_state.course_outline = course.model_dump()
+                st.session_state.course_outline = new_outline
+
                 attach_material_to_course(st.session_state)
 
-
-
             st.success("Your course outline is ready!")
+
         except (GroqClientError, CourseGenerationError, ValidationError) as exc:
-            st.error("We couldn't generate the course outline. Please try again.")
+            st.error(
+                "We couldn't generate the course outline. "
+                "Your previous course is still available. Please try again."
+            )
             with st.expander("Technical details"):
                 st.exception(exc)
+
         except Exception as exc:
-            st.error("An unexpected error occurred while generating the course.")
+            st.error(
+                "An unexpected error occurred. "
+                "Your previous course is still available."
+            )
             with st.expander("Technical details"):
                 st.exception(exc)
+
 
 outline = st.session_state.course_outline
 course_config = st.session_state.course_config
+
 if outline is None:
+
     st.markdown(
         '<div class="cb-card"><div class="cb-lesson-title">Your course starts here</div><p>Enter a topic in Course setup, choose your level and lesson count, then generate your personalized outline.</p></div>',
         unsafe_allow_html=True,
@@ -422,8 +477,11 @@ if outline is None:
 
 with st.sidebar:
     st.markdown("---")
-    st.markdown("### Export")
-    if st.button("📄 Prepare Markdown export", use_container_width=True):
+    st.markdown(
+        f'<div class="mizar-sidebar-heading">{icon_html("08_export.png", "Export")}<span>Export</span></div>',
+        unsafe_allow_html=True,
+    )
+    if st.button("Prepare Markdown export", use_container_width=True):
         try:
             titles_for_export = [item["title"] for item in outline["lessons"]]
             lessons_by_number = {}
@@ -469,7 +527,10 @@ with st.sidebar:
                 use_container_width=True,
             )
 
-st.markdown('<div class="cb-section-label">Course overview</div>', unsafe_allow_html=True)
+st.markdown(
+    f'<div class="mizar-section-kicker">{icon_html("03_course_library.png", "Course library")}<span>Course overview</span></div>',
+    unsafe_allow_html=True,
+)
 st.markdown(f"# {outline['title']}")
 st.write(outline["description"])
 
@@ -485,24 +546,22 @@ for col, label, value in zip(
             unsafe_allow_html=True,
         )
 
-with st.expander("🎯 Learning objectives"):
+with st.expander("Learning objectives"):
     for objective in outline["objectives"]:
         st.markdown(f"- {objective}")
 
-st.markdown("## Course lessons")
+st.markdown(
+    f'<div class="mizar-section-heading">{icon_html("04_lesson.png", "Lesson")}<span>Course lessons</span></div>',
+    unsafe_allow_html=True,
+)
 lesson_titles = [lesson["title"] for lesson in outline["lessons"]]
 
-# Keep only chat threads that still belong to the current course,
-# lesson version, and uploaded PDF.
-chat_document = course_pdf_material()
-chat_document_fingerprint = (
-    chat_document.fingerprint if chat_document is not None else None
-)
+# Keep chat threads linked to the current course and lesson.
 current_valid_chat_keys = valid_thread_keys(
     course_id=st.session_state.get("course_id", ""),
     lessons=st.session_state.lesson_contents,
     lesson_titles=lesson_titles,
-    document_fingerprint=chat_document_fingerprint,
+    document_fingerprint=None,
 )
 prune_chats(st.session_state.chats, current_valid_chat_keys)
 for index, lesson in enumerate(outline["lessons"], start=1):
@@ -513,7 +572,10 @@ for index, lesson in enumerate(outline["lessons"], start=1):
             st.markdown(f"- {objective}")
 
 st.divider()
-st.markdown('<div class="cb-section-label">Learn at your pace</div>', unsafe_allow_html=True)
+st.markdown(
+    f'<div class="mizar-section-kicker">{icon_html("04_lesson.png", "Lesson")}<span>Learn at your pace</span></div>',
+    unsafe_allow_html=True,
+)
 st.header("Lesson studio")
 
 previous_selected = st.session_state.get("selected_lesson")
@@ -546,7 +608,7 @@ with info_col:
     )
 
 if st.button(
-    "✨ Generate lesson content" if lesson_content is None else "✓ Lesson content generated",
+    "Generate lesson content" if lesson_content is None else "Lesson content generated",
     key="generate_lesson",
     type="primary" if lesson_content is None else "secondary",
 ):
@@ -645,7 +707,7 @@ if grounding:
         if source.get("chunk_id") in cited_ids
     ]
     if cited_sources:
-        with st.expander("📚 PDF sources and citations"):
+        with st.expander("PDF sources and citations"):
             for source in cited_sources:
                 st.markdown(
                     f"- **Page {source['page_number']}** · "
@@ -653,7 +715,7 @@ if grounding:
                 )
 
 with st.container(border=True):
-    st.markdown("### ✨ Summary")
+    st.markdown("### Summary")
     st.write(lesson_content["summary"])
 
 st.markdown("## Practice exercises")
@@ -663,21 +725,22 @@ for index, exercise in enumerate(lesson_content["exercises"]):
         with st.container(border=True):
             st.markdown(f"**Exercise {index + 1}**")
             st.write(exercise["task"])
-            with st.expander("💡 Show hint"):
+            with st.expander("Show hint"):
                 st.write(exercise["hint"])
 
-# Floating ClassBuild Tutor
-chat_document = course_pdf_material()
+
+
+# Floating MIZAR AI Tutor
 parsed_lesson_content = LessonContent.model_validate(lesson_content)
 chat_lesson_number = lesson_titles.index(selected_title) + 1
 
-with st.popover(" ", icon=":material/smart_toy:", help="Open ClassBuild Tutor"):
+with st.popover(" ", icon=":material/smart_toy:", help="Open MIZAR AI Tutor"):
     st.markdown(
-        """
+        f"""
         <div class="cb-tutor-header">
-            <div class="cb-tutor-avatar">✦</div>
+            <div class="cb-tutor-avatar">{icon_html("05_ai_tutor.png", "AI tutor", "mizar-tutor-icon")}</div>
             <div>
-                <div class="cb-tutor-title">ClassBuild Tutor</div>
+                <div class="cb-tutor-title">MIZAR AI Tutor</div>
                 <div class="cb-tutor-subtitle">Your personal learning assistant</div>
             </div>
         </div>
@@ -690,27 +753,13 @@ with st.popover(" ", icon=":material/smart_toy:", help="Open ClassBuild Tutor"):
         unsafe_allow_html=True,
     )
 
-    use_pdf_chat = False
-    if chat_document is not None:
-        use_pdf_chat = st.toggle(
-            "Use uploaded PDF",
-            value=False,
-            key=f"floating_pdf_chat_mode_{selected_title}",
-            help="Answers will be grounded in retrieved passages from your PDF.",
-        )
-    else:
-        st.caption("Upload a PDF in Course setup to enable PDF-based answers.")
-
     active_chat_key = thread_key(
         course_id=st.session_state.course_id,
         content=parsed_lesson_content,
         lesson_number=chat_lesson_number,
-        document_fingerprint=(
-            chat_document.fingerprint
-            if use_pdf_chat and chat_document is not None
-            else None
-        ),
+        document_fingerprint=None,
     )
+
     chat_history = get_history(st.session_state.chats, active_chat_key)
 
     if chat_history:
@@ -722,33 +771,21 @@ with st.popover(" ", icon=":material/smart_toy:", help="Open ClassBuild Tutor"):
                     message.role,
                     avatar=":material/smart_toy:" if is_assistant else ":material/person:",
                 ):
-                    if is_assistant and message.mode == "pdf":
-                        st.markdown(readable_citations(message.content, message.sources))
-                        if message.sources:
-                            with st.expander("Sources"):
-                                for source in message.sources:
-                                    st.markdown(
-                                        f"- Page {source.page_number} · {source.source_filename}"
-                                    )
-                    else:
-                        st.markdown(message.content)
-                    if message.status == "insufficient_evidence":
-                        st.info("The uploaded PDF did not provide enough evidence.")
-
+                    st.markdown(message.content)
     else:
         st.markdown(
             """
             <div class="cb-tutor-empty">
                 <div class="cb-tutor-empty-icon">✦</div>
                 <div class="cb-tutor-empty-title">What would you like to learn?</div>
-                <div class="cb-tutor-empty-copy">Ask a question about this lesson and I’ll explain it step by step.</div>
+                <div class="cb-tutor-empty-copy">Ask me about your lesson, programming, science, or any other topic. I'll adapt my explanations to your course level.</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
     with st.form(
-        key=f"floating_tutor_form_{selected_title}_{'pdf' if use_pdf_chat else 'lesson'}",
+        key=f"floating_tutor_form_{selected_title}",
         clear_on_submit=True,
     ):
         input_col, send_col = st.columns([8, 1], vertical_alignment="center")
@@ -769,7 +806,7 @@ with st.popover(" ", icon=":material/smart_toy:", help="Open ClassBuild Tutor"):
     if chat_history:
         if st.button(
             "Clear conversation",
-            key=f"floating_clear_chat_{selected_title}_{'pdf' if use_pdf_chat else 'lesson'}",
+            key=f"floating_clear_chat_{selected_title}",
             type="secondary",
         ):
             clear_thread(st.session_state.chats, active_chat_key)
@@ -780,17 +817,12 @@ with st.popover(" ", icon=":material/smart_toy:", help="Open ClassBuild Tutor"):
             user_message = ChatMessage(
                 role="user",
                 content=chat_question.strip(),
-                mode="pdf" if use_pdf_chat else "lesson",
+                mode="lesson",
             )
-            with st.spinner("Preparing your explanation..."):
-                pdf_index = None
-                if use_pdf_chat:
-                    embedding_service = EmbeddingService()
-                    pdf_index = get_or_build_index(
-                        st.session_state, chat_document, embedding_service
-                    )
 
+            with st.spinner("Preparing your explanation..."):
                 course_model = Course.model_validate(outline)
+
                 chat_context = LessonChatContext.from_course(
                     course=course_model,
                     lesson_number=chat_lesson_number,
@@ -798,38 +830,46 @@ with st.popover(" ", icon=":material/smart_toy:", help="Open ClassBuild Tutor"):
                     topic=course_config["topic"],
                     difficulty=course_config["difficulty"],
                 )
+
                 answer_message = LessonChatService().answer(
                     ctx=chat_context,
                     question=chat_question.strip(),
                     history=chat_history,
-                    document=chat_document if use_pdf_chat else None,
-                    index=pdf_index,
                 )
 
             append_exchange(
-                st.session_state.chats, active_chat_key, user_message, answer_message
+                st.session_state.chats,
+                active_chat_key,
+                user_message,
+                answer_message,
             )
             st.rerun()
+
         except ChatInputError as exc:
             st.warning(str(exc))
+
         except (ChatAnswerError, GroqClientError, ValidationError) as exc:
             st.error("I couldn't answer your question. Please try again.")
             with st.expander("Technical details"):
                 st.exception(exc)
+
         except Exception as exc:
             st.error("An unexpected error occurred in Tutor Chat.")
             with st.expander("Technical details"):
                 st.exception(exc)
 
 st.divider()
-st.markdown('<div class="cb-section-label">Check your understanding</div>', unsafe_allow_html=True)
+st.markdown(
+    f'<div class="mizar-section-kicker">{icon_html("06_quiz.png", "Quiz")}<span>Check your understanding</span></div>',
+    unsafe_allow_html=True,
+)
 st.header("Lesson quiz")
 st.caption("Five multiple-choice questions · Your answers and explanations appear after submission.")
 
 quiz_key = cache_key
 quiz_data = st.session_state.quizzes.get(quiz_key)
 if st.button(
-    "✨ Generate quiz" if quiz_data is None else "✓ Quiz ready",
+    "Generate quiz" if quiz_data is None else "Quiz ready",
     key=f"generate_quiz_{selected_title}",
     type="primary" if quiz_data is None else "secondary",
 ):
@@ -915,9 +955,9 @@ if quiz_data is not None:
                 st.write(f"**Explanation:** {item['explanation']}")
                 st.success("Correct") if item["is_correct"] else st.error("Incorrect")
 
-        if st.button("↻ Retake quiz", key=f"retake_quiz_{selected_title}", type="primary"):
+        if st.button("Retake quiz", key=f"retake_quiz_{selected_title}", type="primary"):
             st.session_state.quiz_results.pop(quiz_key, None)
             st.session_state.quiz_attempts[quiz_key] = attempt_number + 1
             st.rerun()
 
-st.markdown('<div class="cb-footer">ClassBuild · Learn. Practice. Build.</div>', unsafe_allow_html=True)
+st.markdown('<div class="cb-footer">MIZAR · Learn beyond the stars.</div>', unsafe_allow_html=True)
