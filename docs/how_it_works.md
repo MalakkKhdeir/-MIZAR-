@@ -1,9 +1,9 @@
 
-# Mini ClassBuild – How It Works
+# MIZAR – How It Works
 
 ## 1. Project Overview
 
-Mini ClassBuild is an AI-powered educational platform that generates personalized courses, lessons, and quizzes.
+MIZAR is an AI-powered educational platform that generates personalized courses, lessons, and quizzes.
 
 Users can choose a topic, difficulty level, and number of lessons. They can also upload PDF learning materials to generate lessons grounded in document evidence.
 
