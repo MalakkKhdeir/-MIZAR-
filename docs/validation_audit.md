@@ -1,5 +1,5 @@
 
-# MIZER– Validation Audit
+# MIZAR– Validation Audit
 
 ## Purpose
 
