@@ -1,5 +1,5 @@
 
-# Mini ClassBuild – Validation Audit
+# MIZER– Validation Audit
 
 ## Purpose
 
